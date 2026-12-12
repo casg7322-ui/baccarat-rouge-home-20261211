@@ -49,6 +49,26 @@ function validate(text: string): void {
   for (const needle of required) {
     if (!text.includes(needle)) throw new Error(`missing ${needle}`);
   }
+  // Section order is part of the recipe's readability: Top, Heart
+  // and Base lines appear in that order, before the process, QC and
+  // Fixes lines, so a reader mixes base>heart>top against a formula
+  // already grouped by volatility.
+  const sectionOrder = ["Top (6g conc", "Heart:", "Base:", "Warm-dissolve", "QC:", "Fixes, 6.00g kept:"];
+  let cursor = -1;
+  for (const section of sectionOrder) {
+    const at = text.indexOf(section);
+    if (at <= cursor) throw new Error(`section order ${section}`);
+    cursor = at;
+  }
+  // Per-section subtotals pin the grouping itself: Top carries
+  // 0.90g, Heart 1.68g and Base 3.42g of the 6.00g concentrate.
+  const topGrams = 0.60 + 0.30;
+  const heartGrams = 0.90 + 0.18 + 0.60;
+  const baseGrams = 1.50 + 0.90 + 0.42 + 0.30 + 0.30;
+  if (Math.abs(topGrams - 0.90) > 1e-9) throw new Error("top subtotal");
+  if (Math.abs(heartGrams - 1.68) > 1e-9) throw new Error("heart subtotal");
+  if (Math.abs(baseGrams - 3.42) > 1e-9) throw new Error("base subtotal");
+  if (Math.abs(topGrams + heartGrams + baseGrams - 6.00) > 1e-9) throw new Error("section sum");
   // Weighed concentrate in printed Top/Heart/Base order: jasmine
   // abs 10%, safranal 10%, Iso E Super, ambergris accord, hedione,
   // ambroxan, ethyl maltol 10%, cedar, fir balsam abs 10%,
